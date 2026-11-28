@@ -34,7 +34,7 @@ folio-rag/
 
 ## Getting started
 
-**Prerequisites:** Bun 1.4+ (developed on 1.4.5).
+**Prerequisites:** Bun 1.4+ and Node.js 26 LTS.
 
 ```bash
 bun install

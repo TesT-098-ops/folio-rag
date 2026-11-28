@@ -28,7 +28,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 | Layer | Technology | Notes |
 | :--- | :--- | :--- |
-| **Runtime & Package Manager** | **Bun** 1.4.x (`bun install`, `bun run`, `bunx`) | Always use Bun commands. Do **not** use `npm`, `pnpm`, or `npx`. |
+| **Runtime & Package Manager** | **Bun** 1.4.x (`bun install`, `bun run`, `bunx`) + **Node.js 26 LTS** | Always use Bun commands. Do **not** use `npm`, `pnpm`, or `npx`. Next.js server code runs on Node 26; keep `@types/node` at `^26` in every workspace. |
 | **Monorepo Build Engine** | **Turborepo** (`turbo.json`) | Tasks: `build`, `lint`, `format`, `typecheck`, `dev`. Local caching verified (FULL TURBO). |
 | **Frontend & Backend** | **Next.js 16** App Router (`apps/web`) | React UI, Server Actions, streaming Route Handlers. |
 | **UI Component System** | **shadcn/ui CLI v4** (`packages/ui`) | Style `base-nova`: **Base UI** (`@base-ui/react` 1.x) + **Nova** preset on **Tailwind CSS v4**. |
