@@ -9,3 +9,4 @@ export * from "./chunker";
 export * from "./embeddings";
 export * from "./summarizer";
 export * from "./retriever";
+export * from "./chapter-summary";

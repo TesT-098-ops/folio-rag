@@ -35,6 +35,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | **Validation** | **Zod 4** | Note: Zod 4 API differs from v3 — do not write v3-style code. |
 | **Database & Vector Store** | **PostgreSQL + pgvector** on **Neon** via **Drizzle ORM** (`packages/db`) | Relational metadata + `chunks` embeddings (`vector(1536)`) with HNSW cosine index (`vector_cosine_ops`). |
 | **AI & RAG Engine** | **Pure TypeScript** (`packages/ai`) | No Python backend. Parsing, chunking, embeddings, retrieval, Zod-validated summaries. |
+| **AI Models** | **Google Gemini API** (free tier) via `@ai-sdk/google` | Embeddings: `gemini-embedding-2`. Summaries: `gemini-3.5-flash-lite`. |
 
 ---
 
@@ -45,8 +46,12 @@ folio-rag/
 ├── apps/
 │   └── web/                  # Next.js App Router
 │       ├── app/              # Routes, layouts, API Route Handlers (NO src/ directory)
-│       │   └── api/health/   # Dev smoke test for workspace imports & env
-│       └── components/       # Feature components (domain-aware), alias @/components
+│       │   └── api/
+│       │       ├── books/route.ts                          # POST: upload & ingest a PDF
+│       │       ├── chapters/[chapterId]/summary/route.ts   # POST: get or create a summary
+│       │       └── health/route.ts                         # Dev smoke test
+│       ├── components/       # Feature components (domain-aware), alias @/components
+│       └── lib/              # App helpers, including the ingestion pipeline (ingest)
 ├── packages/
 │   ├── ui/                   # Shared shadcn/ui primitives (Base UI + Nova) & Tailwind v4 globals
 │   ├── db/                   # Drizzle schema, Neon PostgreSQL + pgvector client, drizzle.config.ts
@@ -54,7 +59,16 @@ folio-rag/
 │   │       ├── schema.ts     # books, chapters, chunks tables & HNSW index
 │   │       ├── client.ts     # postgres.js client factory (prepare: false)
 │   │       └── index.ts      # Package barrel exports
-│   ├── ai/                   # Parsers, chunker, embeddings, vector search, Zod schemas
+│   ├── ai/
+│   │   └── src/
+│   │       ├── parsers.ts          # PDF parsing & chapter detection
+│   │       ├── chunker.ts          # Overlapping chunks & token estimates
+│   │       ├── embeddings.ts       # Gemini embeddings
+│   │       ├── retriever.ts        # Scoped vector search
+│   │       ├── summarizer.ts       # Gemini structured chapter summaries
+│   │       ├── chapter-summary.ts  # Load, generate & save a chapter summary
+│   │       ├── schemas.ts          # Zod schemas & shared types
+│   │       └── index.ts            # Package barrel exports
 │   ├── eslint-config/        # Shared ESLint config
 │   └── typescript-config/    # Shared tsconfig presets
 ├── .env                      # Local secrets (gitignored) — real Neon DATABASE_URL
@@ -88,6 +102,9 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - **TSConfig override in `packages/db` and `packages/ai`:** both extend `@workspace/typescript-config/base.json` but set `module: "ESNext"` and `moduleResolution: "Bundler"`.
 - **Relative imports:** `packages/db` and `packages/ai` use extensionless imports (Bundler resolution).
 - **Embeddings:** Google `gemini-embedding-2` at 1536 dimensions (`GOOGLE_GENERATIVE_AI_API_KEY`), with task prefixes for documents and queries. Changing the model means re-embedding all chunks.
+- **Chapter detection:** top-level PDF bookmarks first; a strict whole-line heading match is the fallback for PDFs without them.
+- **Summaries:** generated once, then read from `chapters.summary_json`. Clear that column to regenerate. Chapter text is capped at 60,000 characters.
+- **Free-tier testing:** test with a small PDF (e.g. one chapter, 14 chunks), not a whole book (about 377 chunks).
 - **Dependencies belong to the package that imports them** — no phantom dependencies across workspaces.
 - **Database driver & Neon pooling:** `postgres` (postgres.js), not `Bun.sql` — Next.js server code runs on Node, where `Bun.sql` does not exist. Use `prepare: false` in `postgres(...)` for compatibility with pooled Neon connections.
 - **Running Drizzle scripts with Bun:** `bun run` does not accept `--cwd` in this Bun version. Run from inside `packages/db` with `bun --env-file=../../.env run db:push` (or use `--filter @workspace/db` with env vars loaded).
@@ -105,10 +122,16 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - [x] **Phase 2 — Database & vector layer (`packages/db`):** Drizzle ORM + `postgres.js`, `pgvector` on Neon, `books` / `chapters` / `chunks` tables with HNSW cosine index, schema pushed.
 - [x] **Phase 3 — Ingestion & summarization engine (`packages/ai`):** PDF parser, chunker, token estimation, embeddings, retrieval, Zod schemas, and chapter summarizer exported.
   - [ ] ePub parser still pending (only `parsePdfBook` is exported).
-  - [x] PDF ingestion verified end to end (1 chapter, 88 chunks).
-  - [ ] Summarizer not yet run; it still uses OpenAI and moves to Gemini in 4.3.
-- [ ] **Phase 4 — Next.js API & Workbench UI (in progress):** health check, upload validation (4.1) and ingestion (4.2) work.
-- [ ] **Next Up:** fix chapter detection, then Step 4.3 — chapter summaries.
+  - [x] Chapter detection fixed: dry run on the 244-page test book found 22 chapters and 377 chunks.
+  - [x] Summarizer moved to Gemini.
+- [ ] **Phase 4 — Next.js API & Workbench UI (in progress):** 4.1–4.3 work.
+  - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks) and summary.
+- [ ] **Next Up:** improve paragraph chunking, then Step 4.4 — scoped RAG query endpoint.
+
+### Known Issues
+
+- Extracted PDF text has few or no blank lines, so the chunker mostly treats each page as one paragraph and can cut long pages mid-word.
+- Uploading the same file again creates a duplicate book.
 
 ---
 
@@ -135,13 +158,13 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - **Parsers:** PDF done; ePub pending.
 - **Structure-aware chunker:** overlapping chunks preserving chapter/page metadata and token counts.
 - **Chapter summarizer:** structured JSON per chapter (`overview`, `keyTakeaways`, `coreConcepts`) validated with Zod 4.
-- **Embeddings:** 1536 dimensions; persistence is wired up in step 4.2.
+- **Embeddings:** 1536 dimensions; persisted during ingestion (4.2).
 
 ### Phase 4 — Next.js API & Workbench UI (`apps/web`) 🚧
 
 - [x] **4.1** Upload endpoint (`POST /api/books`): file validation.
 - [x] **4.2** Ingestion: parse → chunk → embed → persist.
-- [ ] **4.3** Fix chapter detection, then chapter summary generation and storage.
+- [x] **4.3** Chapter detection fix, summary generation and storage (`POST /api/chapters/[chapterId]/summary`).
 - [ ] **4.4** Scoped RAG query endpoint: top-k search filtered by `bookId` / `chapterId`, streamed cited answer, raw chunks and scores.
 - [ ] **4.5** Library & upload UI.
 - [ ] **4.6** Study workspace: summaries, Q&A with clickable citations, Retrieval Inspector.

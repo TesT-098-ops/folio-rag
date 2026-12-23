@@ -1,4 +1,4 @@
-import { openai } from "@ai-sdk/openai";
+import { google } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 import {
   chapterSummarySchema,
@@ -6,9 +6,11 @@ import {
   type ParsedChapter,
 } from "./schemas";
 
+export const SUMMARY_MODEL_ID = "gemini-3.5-flash-lite";
+
 export interface SummarizeChapterOptions {
   modelId?: string;
-  /** Cap raw chapter text sent to the summarizer to control token costs. */
+  /** Cap on chapter text sent to the model, to stay within free-tier limits. */
   maxChars?: number;
 }
 
@@ -19,8 +21,7 @@ export async function summarizeChapter(
   chapter: ParsedChapter,
   options: SummarizeChapterOptions = {}
 ): Promise<ChapterSummaryOutput> {
-  const model = openai(options.modelId ?? "gpt-4o-mini");
-  const maxChars = options.maxChars ?? 28_000;
+  const maxChars = options.maxChars ?? 60_000;
 
   const excerpt =
     chapter.rawText.length > maxChars
@@ -28,7 +29,7 @@ export async function summarizeChapter(
       : chapter.rawText;
 
   const { output } = await generateText({
-    model,
+    model: google(options.modelId ?? SUMMARY_MODEL_ID),
     output: Output.object({
       schema: chapterSummarySchema,
       name: "ChapterSummary",
