@@ -1,8 +1,74 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import type { ParsedBook, ParsedChapter } from "./schemas";
 
+// Fallback only: the heading must be a whole line ("Chapter 3" or
+// "Chapter 3: Functions"), so sentences that start "Chapter 4." don't match.
 const CHAPTER_HEADING_REGEX =
-  /^(?:chapter|part|section)\s+(?:\d+|[ivxlcdm]+)\b[^\n]*/im;
+  /^(?:chapter|part)\s+(?:\d+|[ivxlcdm]+)(?:\s*[:.\-–—]\s+\S[^\n]{0,80})?\s*$/im;
+
+type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
+type PageRef = Parameters<PdfDocument["getPageIndex"]>[0];
+
+interface OutlineStart {
+  title: string;
+  pageNumber: number;
+}
+
+/**
+ * Reads the top-level PDF bookmarks and resolves each one to a 1-based page.
+ */
+async function readOutlineStarts(pdf: PdfDocument): Promise<OutlineStart[]> {
+  const outline = await pdf.getOutline();
+  const starts: OutlineStart[] = [];
+
+  for (const item of outline ?? []) {
+    const dest =
+      typeof item.dest === "string"
+        ? await pdf.getDestination(item.dest)
+        : item.dest;
+    if (!dest?.[0]) continue;
+
+    const index =
+      typeof dest[0] === "number"
+        ? dest[0]
+        : await pdf.getPageIndex(dest[0] as PageRef);
+    starts.push({
+      title: item.title.trim().slice(0, 160),
+      pageNumber: index + 1,
+    });
+  }
+
+  return starts.sort((a, b) => a.pageNumber - b.pageNumber);
+}
+
+/**
+ * Builds chapters from bookmark page ranges. Pages before the first bookmark
+ * (cover, copyright) are left out.
+ */
+function groupPagesByOutline(
+  pages: Array<{ pageNumber: number; content: string }>,
+  starts: OutlineStart[]
+): ParsedChapter[] {
+  const chapters: ParsedChapter[] = [];
+
+  starts.forEach((start, i) => {
+    const nextStart = starts[i + 1]?.pageNumber ?? Infinity;
+    const own = pages.filter(
+      (p) => p.pageNumber >= start.pageNumber && p.pageNumber < nextStart
+    );
+    if (own.length === 0) return;
+
+    chapters.push({
+      chapterNumber: chapters.length + 1,
+      title: start.title,
+      rawText: own.map((p) => p.content).join("\n\n"),
+      startPage: own[0]!.pageNumber,
+      endPage: own[own.length - 1]!.pageNumber,
+    });
+  });
+
+  return chapters;
+}
 
 /**
  * Normalizes whitespace while preserving paragraph breaks.
@@ -41,7 +107,11 @@ export async function parsePdfBook(
     }
   }
 
-  const chapters = groupPagesIntoChapters(pages);
+  const outlineStarts = await readOutlineStarts(pdf);
+  const chapters =
+    outlineStarts.length >= 2
+      ? groupPagesByOutline(pages, outlineStarts)
+      : groupPagesIntoChapters(pages);
 
   return {
     title: options.title,
