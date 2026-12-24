@@ -35,7 +35,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | **Validation** | **Zod 4** | Note: Zod 4 API differs from v3 — do not write v3-style code. |
 | **Database & Vector Store** | **PostgreSQL + pgvector** on **Neon** via **Drizzle ORM** (`packages/db`) | Relational metadata + `chunks` embeddings (`vector(1536)`) with HNSW cosine index (`vector_cosine_ops`). |
 | **AI & RAG Engine** | **Pure TypeScript** (`packages/ai`) | No Python backend. Parsing, chunking, embeddings, retrieval, Zod-validated summaries. |
-| **AI Models** | **Google Gemini API** (free tier) via `@ai-sdk/google` | Embeddings: `gemini-embedding-2`. Summaries: `gemini-3.5-flash-lite`. |
+| **AI Models** | **Google Gemini API** (free tier) via `@ai-sdk/google` | Embeddings: `gemini-embedding-2`. Summaries and answers: `gemini-3.5-flash-lite`. |
 
 ---
 
@@ -48,16 +48,19 @@ folio-rag/
 │       ├── app/              # Routes, layouts, API Route Handlers (NO src/ directory)
 │       │   └── api/
 │       │       ├── books/route.ts                          # POST: upload & ingest a PDF
+│       │       ├── search/route.ts                         # POST: top-k chunks with scores
+│       │       ├── ask/route.ts                            # POST: streamed cited answer
 │       │       ├── chapters/[chapterId]/summary/route.ts   # POST: get or create a summary
 │       │       └── health/route.ts                         # Dev smoke test
-│       ├── components/       # Feature components (domain-aware), alias @/components
-│       └── lib/              # App helpers, including the ingestion pipeline (ingest)
+│       ├── components/       # Feature components (e.g. upload-form.tsx), alias @/components
+│       └── lib/              # ingest.ts (ingestion pipeline), db.ts (shared getDb)
 ├── packages/
 │   ├── ui/                   # Shared shadcn/ui primitives (Base UI + Nova) & Tailwind v4 globals
 │   ├── db/                   # Drizzle schema, Neon PostgreSQL + pgvector client, drizzle.config.ts
 │   │   └── src/
 │   │       ├── schema.ts     # books, chapters, chunks tables & HNSW index
 │   │       ├── client.ts     # postgres.js client factory (prepare: false)
+│   │       ├── queries.ts    # Read queries (listBooks)
 │   │       └── index.ts      # Package barrel exports
 │   ├── ai/
 │   │   └── src/
@@ -67,6 +70,7 @@ folio-rag/
 │   │       ├── retriever.ts        # Scoped vector search
 │   │       ├── summarizer.ts       # Gemini structured chapter summaries
 │   │       ├── chapter-summary.ts  # Load, generate & save a chapter summary
+│   │       ├── answer.ts           # Streamed, cited answer from retrieved chunks
 │   │       ├── schemas.ts          # Zod schemas & shared types
 │   │       └── index.ts            # Package barrel exports
 │   ├── eslint-config/        # Shared ESLint config
@@ -105,6 +109,10 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - **Chapter detection:** top-level PDF bookmarks first; a strict whole-line heading match is the fallback for PDFs without them.
 - **Chunking:** each page is split on its own, so `page_number` is exact. Chunks break at a sentence, line or space (max 1,800 characters, about 240 overlap). Changing the chunker means re-ingesting books.
 - **Summaries:** generated once, then read from `chapters.summary_json`. Clear that column to regenerate. Chapter text is capped at 60,000 characters.
+- **Database access in `apps/web`:** always use `getDb()` from `@/lib/db`.
+- **Answer stream (`/api/ask`):** newline-delimited JSON: `sources`, then `text` pieces, then `done` or `error`.
+- **Citations:** `[n]` refers to `sources[n-1]`; the model can also group them, as in `[1, 2]`.
+- **NUL characters:** strip them from every extracted text field, including per-page text, before saving.
 - **Free-tier testing:** test with a small PDF (e.g. one chapter, 14 chunks), not a whole book (about 382 chunks).
 - **Dependencies belong to the package that imports them** — no phantom dependencies across workspaces.
 - **Database driver & Neon pooling:** `postgres` (postgres.js), not `Bun.sql` — Next.js server code runs on Node, where `Bun.sql` does not exist. Use `prepare: false` in `postgres(...)` for compatibility with pooled Neon connections.
@@ -126,14 +134,15 @@ Any AI assistant or coding agent working on this repository must follow these ru
   - [x] Chapter detection fixed: dry run on the 244-page test book found 22 chapters.
   - [x] Chunking fixed: page-aware, no mid-word cuts (382 chunks on the test book).
   - [x] Summarizer moved to Gemini.
-- [ ] **Phase 4 — Next.js API & Workbench UI (in progress):** 4.1–4.3 work.
-  - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks) and summary.
-- [ ] **Next Up:** Step 4.4 — scoped RAG query endpoint (retrieval first, then the streamed cited answer).
+- [ ] **Phase 4 — Next.js API & Workbench UI (in progress):** 4.1–4.5 work.
+  - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks), summary, search, cited answer (including declining an off-topic question) and library page.
+- [ ] **Next Up:** Step 4.6 — study workspace.
 
 ### Known Issues
 
 - Chunks do not continue across page boundaries.
 - Uploading the same file again creates a duplicate book.
+- Filtered HNSW searches may return fewer results than requested once the database is large.
 
 ---
 
@@ -167,8 +176,8 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - [x] **4.1** Upload endpoint (`POST /api/books`): file validation.
 - [x] **4.2** Ingestion: parse → chunk → embed → persist.
 - [x] **4.3** Chapter detection fix, summary generation and storage (`POST /api/chapters/[chapterId]/summary`).
-- [ ] **4.4** Scoped RAG query endpoint: top-k search filtered by `bookId` / `chapterId`, streamed cited answer, raw chunks and scores.
-- [ ] **4.5** Library & upload UI.
+- [x] **4.4** Scoped RAG: `POST /api/search` and `POST /api/ask`, filtered by `bookIds` / `chapterId`.
+- [x] **4.5** Library & upload UI (`/`).
 - [ ] **4.6** Study workspace: summaries, Q&A with clickable citations, Retrieval Inspector.
 
 ### Phase 5 — Turborepo CI/CD Pipeline
