@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 
+import { RetrievalInspector } from "@/components/retrieval-inspector"
 import type { RetrievedChunk } from "@workspace/ai"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -23,6 +24,7 @@ const CITATION = /(\[\d+(?:\s*,\s*\d+)*\])/g
 
 export function AskPanel({ bookId }: { bookId: string }) {
   const [question, setQuestion] = useState("")
+  const [limit, setLimit] = useState(6)
   const [answer, setAnswer] = useState("")
   const [sources, setSources] = useState<RetrievedChunk[]>([])
   const [selected, setSelected] = useState<number | null>(null)
@@ -47,7 +49,7 @@ export function AskPanel({ bookId }: { bookId: string }) {
       const response = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: question, bookIds: [bookId] }),
+        body: JSON.stringify({ query: question, bookIds: [bookId], limit }),
       })
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null)
@@ -95,9 +97,25 @@ export function AskPanel({ bookId }: { bookId: string }) {
           maxLength={1000}
           required
         />
-        <Button type="submit" className="self-start" disabled={busy || !question.trim()}>
-          {busy ? "Answering…" : "Ask"}
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={busy || !question.trim()}>
+            {busy ? "Answering…" : "Ask"}
+          </Button>
+          <label className="text-muted-foreground flex items-center gap-2 text-sm">
+            Chunks to retrieve
+            <select
+              value={limit}
+              onChange={(event) => setLimit(Number(event.target.value))}
+              className="bg-background rounded-md border p-1"
+            >
+              {[3, 6, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </form>
 
       {error && (
@@ -141,6 +159,8 @@ export function AskPanel({ bookId }: { bookId: string }) {
           </CardContent>
         </Card>
       )}
+
+      {sources.length > 0 && <RetrievalInspector sources={sources} />}
     </div>
   )
 }
