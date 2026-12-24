@@ -1,10 +1,7 @@
 import { z } from "zod"
 
 import { getOrCreateChapterSummary } from "@workspace/ai"
-import { createDb, type FolioDb } from "@workspace/db"
-
-// Created once and reused, so each request doesn't open a new connection pool
-let db: FolioDb | undefined
+import { getDb } from "@/lib/db"
 
 export async function POST(
   _request: Request,
@@ -16,8 +13,7 @@ export async function POST(
   }
 
   try {
-    db ??= createDb()
-    const summary = await getOrCreateChapterSummary(db, parsed.data)
+    const summary = await getOrCreateChapterSummary(getDb(), parsed.data)
 
     if (!summary) {
       return Response.json({ error: "Chapter not found" }, { status: 404 })

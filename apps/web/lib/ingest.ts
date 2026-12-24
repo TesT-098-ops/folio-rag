@@ -17,6 +17,11 @@ export async function ingestPdf(data: Uint8Array, title: string) {
       ...chapter,
       title: clean(chapter.title),
       rawText: clean(chapter.rawText),
+      // The chunker reads from pages, so these need cleaning too
+      pages: chapter.pages?.map((page) => ({
+        ...page,
+        content: clean(page.content),
+      })),
     }
     return { ...cleaned, pieces: chunkChapter(cleaned) }
   })

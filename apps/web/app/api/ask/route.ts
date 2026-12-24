@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { retrieveRelevantChunks, streamCitedAnswer } from "@workspace/ai"
-import { createDb, type FolioDb } from "@workspace/db"
+import { getDb } from "@/lib/db"
 
 const askSchema = z.object({
   query: z.string().trim().min(1, "Query is empty").max(1000),
@@ -9,9 +9,6 @@ const askSchema = z.object({
   chapterId: z.uuid().optional(),
   limit: z.int().min(1).max(25).optional(),
 })
-
-// Created once and reused, so each request doesn't open a new connection pool
-let db: FolioDb | undefined
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
@@ -26,8 +23,7 @@ export async function POST(request: Request) {
   const { query, bookIds, chapterId, limit } = parsed.data
 
   try {
-    db ??= createDb()
-    const sources = await retrieveRelevantChunks(db, query, {
+    const sources = await retrieveRelevantChunks(getDb(), query, {
       scope: { bookIds, chapterId },
       limit,
     })

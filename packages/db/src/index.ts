@@ -5,3 +5,4 @@
  */
 export * from "./schema";
 export { createDb, type FolioDb } from "./client";
+export * from "./queries";
