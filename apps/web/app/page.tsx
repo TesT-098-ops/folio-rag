@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { connection } from "next/server"
 
 import { UploadForm } from "@/components/upload-form"
@@ -27,15 +28,17 @@ export default async function Page() {
         <ul className="flex flex-col gap-3">
           {library.map((book) => (
             <li key={book.id}>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="break-words">{book.title}</CardTitle>
-                  <CardDescription className="flex items-center gap-2">
-                    <Badge variant="secondary">{book.format.toUpperCase()}</Badge>
-                    {book.totalPages} pages · {book.totalChapters} chapters
-                  </CardDescription>
-                </CardHeader>
-              </Card>
+              <Link href={`/books/${book.id}`} className="block">
+                <Card className="hover:bg-muted/50">
+                  <CardHeader>
+                    <CardTitle className="break-words">{book.title}</CardTitle>
+                    <CardDescription className="flex items-center gap-2">
+                      <Badge variant="secondary">{book.format.toUpperCase()}</Badge>
+                      {book.totalPages} pages · {book.totalChapters} chapters
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              </Link>
             </li>
           ))}
         </ul>
