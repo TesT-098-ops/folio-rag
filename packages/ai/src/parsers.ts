@@ -64,6 +64,7 @@ function groupPagesByOutline(
       rawText: own.map((p) => p.content).join("\n\n"),
       startPage: own[0]!.pageNumber,
       endPage: own[own.length - 1]!.pageNumber,
+      pages: own,
     });
   });
 
@@ -122,6 +123,14 @@ export async function parsePdfBook(
   };
 }
 
+function pagesBetween(
+  pages: Array<{ pageNumber: number; content: string }>,
+  start: number,
+  end: number
+) {
+  return pages.filter((p) => p.pageNumber >= start && p.pageNumber <= end);
+}
+
 /**
  * Groups parsed pages into chapters using heading heuristics, with a single
  * fallback chapter when no explicit chapter markers are detected.
@@ -152,6 +161,7 @@ function groupPagesIntoChapters(
           rawText: current.parts.join("\n\n"),
           startPage: current.startPage,
           endPage: current.endPage,
+      pages: pagesBetween(pages, current.startPage, current.endPage),
         });
       }
 
@@ -181,6 +191,7 @@ function groupPagesIntoChapters(
       rawText: current.parts.join("\n\n"),
       startPage: current.startPage,
       endPage: current.endPage,
+      pages: pagesBetween(pages, current.startPage, current.endPage),
     });
   }
 

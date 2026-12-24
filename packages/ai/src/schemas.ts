@@ -19,6 +19,8 @@ export interface ParsedChapter {
   rawText: string;
   startPage: number | null;
   endPage: number | null;
+  /** Per-page text, used by the chunker for exact page numbers. */
+  pages?: Array<{ pageNumber: number; content: string }>;
 }
 
 export interface ParsedBook {
