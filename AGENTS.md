@@ -46,13 +46,15 @@ folio-rag/
 ├── apps/
 │   └── web/                  # Next.js App Router
 │       ├── app/              # Routes, layouts, API Route Handlers (NO src/ directory)
+│       │   ├── page.tsx                  # Library & upload
+│       │   ├── books/[bookId]/page.tsx   # Study workspace (Summaries / Ask tabs)
 │       │   └── api/
 │       │       ├── books/route.ts                          # POST: upload & ingest a PDF
 │       │       ├── search/route.ts                         # POST: top-k chunks with scores
 │       │       ├── ask/route.ts                            # POST: streamed cited answer
 │       │       ├── chapters/[chapterId]/summary/route.ts   # POST: get or create a summary
 │       │       └── health/route.ts                         # Dev smoke test
-│       ├── components/       # Feature components (e.g. upload-form.tsx), alias @/components
+│       ├── components/       # upload-form, chapter-summary-card, ask-panel, retrieval-inspector
 │       └── lib/              # ingest.ts (ingestion pipeline), db.ts (shared getDb)
 ├── packages/
 │   ├── ui/                   # Shared shadcn/ui primitives (Base UI + Nova) & Tailwind v4 globals
@@ -60,7 +62,7 @@ folio-rag/
 │   │   └── src/
 │   │       ├── schema.ts     # books, chapters, chunks tables & HNSW index
 │   │       ├── client.ts     # postgres.js client factory (prepare: false)
-│   │       ├── queries.ts    # Read queries (listBooks)
+│   │       ├── queries.ts    # Read queries (listBooks, getBookWithChapters)
 │   │       └── index.ts      # Package barrel exports
 │   ├── ai/
 │   │   └── src/
@@ -113,6 +115,7 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - **Answer stream (`/api/ask`):** newline-delimited JSON: `sources`, then `text` pieces, then `done` or `error`.
 - **Citations:** `[n]` refers to `sources[n-1]`; the model can also group them, as in `[1, 2]`.
 - **NUL characters:** strip them from every extracted text field, including per-page text, before saving.
+- **Page files:** Next.js pages must be named exactly `page.tsx`.
 - **Free-tier testing:** test with a small PDF (e.g. one chapter, 14 chunks), not a whole book (about 382 chunks).
 - **Dependencies belong to the package that imports them** — no phantom dependencies across workspaces.
 - **Database driver & Neon pooling:** `postgres` (postgres.js), not `Bun.sql` — Next.js server code runs on Node, where `Bun.sql` does not exist. Use `prepare: false` in `postgres(...)` for compatibility with pooled Neon connections.
@@ -134,9 +137,9 @@ Any AI assistant or coding agent working on this repository must follow these ru
   - [x] Chapter detection fixed: dry run on the 244-page test book found 22 chapters.
   - [x] Chunking fixed: page-aware, no mid-word cuts (382 chunks on the test book).
   - [x] Summarizer moved to Gemini.
-- [ ] **Phase 4 — Next.js API & Workbench UI (in progress):** 4.1–4.5 work.
-  - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks), summary, search, cited answer (including declining an off-topic question) and library page.
-- [ ] **Next Up:** Step 4.6 — study workspace.
+- [x] **Phase 4 — Next.js API & Workbench UI:** 4.1–4.6 work.
+  - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks), summary, search, cited answer (including declining an off-topic question), library page, summaries tab, ask tab with citations and Retrieval Inspector.
+- [ ] **Next Up:** Phase 5 — GitHub Actions CI.
 
 ### Known Issues
 
@@ -171,14 +174,14 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - **Chapter summarizer:** structured JSON per chapter (`overview`, `keyTakeaways`, `coreConcepts`) validated with Zod 4.
 - **Embeddings:** 1536 dimensions; persisted during ingestion (4.2).
 
-### Phase 4 — Next.js API & Workbench UI (`apps/web`) 🚧
+### Phase 4 — Next.js API & Workbench UI (`apps/web`) ✅
 
 - [x] **4.1** Upload endpoint (`POST /api/books`): file validation.
 - [x] **4.2** Ingestion: parse → chunk → embed → persist.
 - [x] **4.3** Chapter detection fix, summary generation and storage (`POST /api/chapters/[chapterId]/summary`).
 - [x] **4.4** Scoped RAG: `POST /api/search` and `POST /api/ask`, filtered by `bookIds` / `chapterId`.
 - [x] **4.5** Library & upload UI (`/`).
-- [ ] **4.6** Study workspace: summaries, Q&A with clickable citations, Retrieval Inspector.
+- [x] **4.6** Study workspace: summaries, Q&A with clickable citations, Retrieval Inspector (3, 6 or 10 chunks).
 
 ### Phase 5 — Turborepo CI/CD Pipeline
 
