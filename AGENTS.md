@@ -62,7 +62,7 @@ folio-rag/
 │   ├── ai/
 │   │   └── src/
 │   │       ├── parsers.ts          # PDF parsing & chapter detection
-│   │       ├── chunker.ts          # Overlapping chunks & token estimates
+│   │       ├── chunker.ts          # Page-aware overlapping chunks & token estimates
 │   │       ├── embeddings.ts       # Gemini embeddings
 │   │       ├── retriever.ts        # Scoped vector search
 │   │       ├── summarizer.ts       # Gemini structured chapter summaries
@@ -103,8 +103,9 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - **Relative imports:** `packages/db` and `packages/ai` use extensionless imports (Bundler resolution).
 - **Embeddings:** Google `gemini-embedding-2` at 1536 dimensions (`GOOGLE_GENERATIVE_AI_API_KEY`), with task prefixes for documents and queries. Changing the model means re-embedding all chunks.
 - **Chapter detection:** top-level PDF bookmarks first; a strict whole-line heading match is the fallback for PDFs without them.
+- **Chunking:** each page is split on its own, so `page_number` is exact. Chunks break at a sentence, line or space (max 1,800 characters, about 240 overlap). Changing the chunker means re-ingesting books.
 - **Summaries:** generated once, then read from `chapters.summary_json`. Clear that column to regenerate. Chapter text is capped at 60,000 characters.
-- **Free-tier testing:** test with a small PDF (e.g. one chapter, 14 chunks), not a whole book (about 377 chunks).
+- **Free-tier testing:** test with a small PDF (e.g. one chapter, 14 chunks), not a whole book (about 382 chunks).
 - **Dependencies belong to the package that imports them** — no phantom dependencies across workspaces.
 - **Database driver & Neon pooling:** `postgres` (postgres.js), not `Bun.sql` — Next.js server code runs on Node, where `Bun.sql` does not exist. Use `prepare: false` in `postgres(...)` for compatibility with pooled Neon connections.
 - **Running Drizzle scripts with Bun:** `bun run` does not accept `--cwd` in this Bun version. Run from inside `packages/db` with `bun --env-file=../../.env run db:push` (or use `--filter @workspace/db` with env vars loaded).
@@ -122,15 +123,16 @@ Any AI assistant or coding agent working on this repository must follow these ru
 - [x] **Phase 2 — Database & vector layer (`packages/db`):** Drizzle ORM + `postgres.js`, `pgvector` on Neon, `books` / `chapters` / `chunks` tables with HNSW cosine index, schema pushed.
 - [x] **Phase 3 — Ingestion & summarization engine (`packages/ai`):** PDF parser, chunker, token estimation, embeddings, retrieval, Zod schemas, and chapter summarizer exported.
   - [ ] ePub parser still pending (only `parsePdfBook` is exported).
-  - [x] Chapter detection fixed: dry run on the 244-page test book found 22 chapters and 377 chunks.
+  - [x] Chapter detection fixed: dry run on the 244-page test book found 22 chapters.
+  - [x] Chunking fixed: page-aware, no mid-word cuts (382 chunks on the test book).
   - [x] Summarizer moved to Gemini.
 - [ ] **Phase 4 — Next.js API & Workbench UI (in progress):** 4.1–4.3 work.
   - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks) and summary.
-- [ ] **Next Up:** improve paragraph chunking, then Step 4.4 — scoped RAG query endpoint.
+- [ ] **Next Up:** Step 4.4 — scoped RAG query endpoint (retrieval first, then the streamed cited answer).
 
 ### Known Issues
 
-- Extracted PDF text has few or no blank lines, so the chunker mostly treats each page as one paragraph and can cut long pages mid-word.
+- Chunks do not continue across page boundaries.
 - Uploading the same file again creates a duplicate book.
 
 ---
@@ -156,7 +158,7 @@ Any AI assistant or coding agent working on this repository must follow these ru
 
 - `@workspace/ai`, isolated from Next.js.
 - **Parsers:** PDF done; ePub pending.
-- **Structure-aware chunker:** overlapping chunks preserving chapter/page metadata and token counts.
+- **Structure-aware chunker:** page-aware overlapping chunks preserving chapter/page metadata and token counts.
 - **Chapter summarizer:** structured JSON per chapter (`overview`, `keyTakeaways`, `coreConcepts`) validated with Zod 4.
 - **Embeddings:** 1536 dimensions; persisted during ingestion (4.2).
 
