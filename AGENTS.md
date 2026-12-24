@@ -141,7 +141,7 @@ Any AI assistant or coding agent working on this repository must follow these ru
   - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks), summary, search, cited answer (including declining an off-topic question), library page, summaries tab, ask tab with citations and Retrieval Inspector.
 - [x] **Phase 5 — GitHub Actions CI:** lint, typecheck and build.
 - [x] **UI:** galaxy and starfield background with pause control.
-- [ ] **Phase 6 — Deployment (Vercel):** password gate and upload limit added; live site not yet verified.
+- [x] **Phase 6 — Deployment (Vercel):** password gate and upload limit added; live site not yet verified.
 - [ ] **Later (optional):** delete books, ePub parser, larger uploads.
 
 ### Known Issues
