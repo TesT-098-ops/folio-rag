@@ -1,14 +1,13 @@
 import { z } from "zod"
 
 import { ingestPdf } from "@/lib/ingest"
-
-const MAX_BYTES = 20 * 1024 * 1024 // 20 MB
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/limits"
 
 const uploadSchema = z.object({
   file: z
     .file()
     .min(1, "File is empty")
-    .max(MAX_BYTES, "File must be 20 MB or smaller")
+    .max(MAX_UPLOAD_BYTES, `File must be ${MAX_UPLOAD_MB} MB or smaller`)
     .mime("application/pdf", "Only PDF files are supported for now"),
 })
 

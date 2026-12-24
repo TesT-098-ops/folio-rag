@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/limits"
+
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 
@@ -14,13 +16,19 @@ export function UploadForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
+    const data = new FormData(form)
+    const file = data.get("file")
+    if (file instanceof File && file.size > MAX_UPLOAD_BYTES) {
+      setError(`File must be ${MAX_UPLOAD_MB} MB or smaller`)
+      return
+    }
     setBusy(true)
     setError(null)
 
     try {
       const response = await fetch("/api/books", {
         method: "POST",
-        body: new FormData(form),
+        body: data,
       })
       if (!response.ok) {
         const body = await response.json().catch(() => null)
@@ -56,6 +64,7 @@ export function UploadForm() {
           {busy ? "Processing…" : "Upload"}
         </Button>
       </div>
+      <p className="text-muted-foreground text-xs">PDF up to {MAX_UPLOAD_MB} MB</p>
       {error && (
         <p role="alert" className="text-destructive text-sm">
           {error}

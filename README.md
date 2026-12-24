@@ -30,6 +30,10 @@ You need Bun 1.4+, Node.js 26, a Neon database and a Google AI Studio API key.
 4. Create the tables: `cd packages/db && bun --env-file=../../.env run db:push && cd ../..`
 5. Run `bun run dev` and open http://localhost:3000
 
+## Deploy to Vercel
+
+Import the repository, set the Root Directory to `apps/web`, and add `DATABASE_URL`, `GOOGLE_GENERATIVE_AI_API_KEY` and `APP_PASSWORD` as environment variables. Sign in with any username and that password.
+
 ## Checks
 
 ```bash
@@ -40,7 +44,7 @@ GitHub Actions runs the same command on pushes to `main` and on pull requests.
 
 ## Limitations
 
-- PDF only, and scanned pages are not read.
+- PDF only, up to 4 MB, and scanned pages are not read.
 - Chunks do not continue across pages.
 - Uploading a file twice creates two books.
-- No login or rate limiting, so do not deploy it publicly as is.
+- One shared password, with no user accounts or rate limiting.
