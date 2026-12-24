@@ -1,3 +1,5 @@
+import { DotBackground } from "@/components/dot-background"
+import { SiteHeader } from "@/components/site-header"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "@workspace/ui/globals.css"
@@ -15,6 +17,7 @@ export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
+  
 }>) {
   return (
     <html
@@ -23,7 +26,12 @@ export default function RootLayout({
       className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
     >
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        
+        <ThemeProvider>
+          <DotBackground />
+          <SiteHeader />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )
