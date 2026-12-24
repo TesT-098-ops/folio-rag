@@ -139,12 +139,15 @@ Any AI assistant or coding agent working on this repository must follow these ru
   - [x] Summarizer moved to Gemini.
 - [x] **Phase 4 — Next.js API & Workbench UI:** 4.1–4.6 work.
   - [x] Verified end to end with the one-chapter PDF: upload (1 chapter, 14 chunks), summary, search, cited answer (including declining an off-topic question), library page, summaries tab, ask tab with citations and Retrieval Inspector.
-- [ ] **Next Up:** Phase 5 — GitHub Actions CI.
+- [x] **Phase 5 — GitHub Actions CI:** lint, typecheck and build.
+- [x] **UI:** galaxy and starfield background with pause control.
+- [ ] **Later (optional):** delete books, ePub parser, access limits before deploying.
 
 ### Known Issues
 
 - Chunks do not continue across page boundaries.
 - Uploading the same file again creates a duplicate book.
+- There is no login or rate limit, so do not deploy publicly as is.
 - Filtered HNSW searches may return fewer results than requested once the database is large.
 
 ---

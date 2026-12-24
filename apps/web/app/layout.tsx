@@ -1,4 +1,3 @@
-import { DotBackground } from "@/components/dot-background"
 import { SiteHeader } from "@/components/site-header"
 import { Geist, Geist_Mono } from "next/font/google"
 
@@ -28,7 +27,6 @@ export default function RootLayout({
       <body>
         
         <ThemeProvider>
-          <DotBackground />
           <SiteHeader />
           {children}
         </ThemeProvider>

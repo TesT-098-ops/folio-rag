@@ -1,82 +1,46 @@
 # folio-rag
 
-A full-stack **book & knowledge synthesis workbench** built entirely in TypeScript.
-Upload PDF or ePub books, get structured per-chapter summaries, ask cited questions
-scoped to a book or chapter (RAG), and inspect exactly which chunks were retrieved and why.
+Ask your books, and check every answer. Upload a PDF, get chapter summaries, ask questions that are answered with page citations, and inspect which chunks were retrieved.
 
-> **Status:** early development. Phase 1 (shared UI primitives) is complete. See [Roadmap](#roadmap).
+## Features
+
+- Chapter-aware PDF ingestion (bookmarks first, then headings)
+- Structured chapter summaries, validated with Zod
+- Cited question answering over one or more books, or a single chapter
+- Retrieval Inspector showing matched chunks and similarity scores
 
 ## Tech stack
 
-| Layer | Technology |
-| --- | --- |
-| Runtime & package manager | Bun |
-| Monorepo build | Turborepo |
-| App (frontend + backend) | Next.js App Router (`apps/web`) |
-| UI | shadcn/ui (Base UI + Nova preset), Tailwind CSS v4 (`packages/ui`) |
-| Database | PostgreSQL + pgvector via Drizzle ORM (`packages/db`, planned) |
-| AI / RAG | Pure TypeScript (`packages/ai`, planned) |
-
-## Repository structure
+Next.js (App Router), TypeScript, Turborepo, Bun, shadcn/ui with Tailwind CSS, PostgreSQL with pgvector on Neon, Drizzle ORM, and Google Gemini through the AI SDK.
 
 ```text
-folio-rag/
-├── apps/
-│   └── web/                 # Next.js app: pages, Server Actions, API routes (app/)
-├── packages/
-│   ├── ui/                  # Shared shadcn/ui primitives + Tailwind globals
-│   ├── eslint-config/       # Shared ESLint config
-│   ├── typescript-config/   # Shared tsconfig presets
-│   ├── db/                  # (planned) Drizzle schema + pgvector client
-│   └── ai/                  # (planned) parsers, chunker, embeddings, summarizer
-└── turbo.json               # Turborepo task graph + caching
+apps/web      Pages and API routes
+packages/ai   Parsing, chunking, embeddings, retrieval, summaries, answers
+packages/db   Schema and queries
+packages/ui   Shared components
 ```
 
-## Getting started
+## Setup
 
-**Prerequisites:** Bun 1.4+ and Node.js 26 LTS.
+You need Bun 1.4+, Node.js 26, a Neon database and a Google AI Studio API key.
+
+1. Run `bun install`.
+2. Copy `.env.example` to `.env` and fill in both values.
+3. In the Neon SQL Editor, run `CREATE EXTENSION IF NOT EXISTS vector;`
+4. Create the tables: `cd packages/db && bun --env-file=../../.env run db:push && cd ../..`
+5. Run `bun run dev` and open http://localhost:3000
+
+## Checks
 
 ```bash
-bun install
-bun run dev        # http://localhost:3000
+bunx turbo run lint typecheck build
 ```
 
-## Common tasks
+GitHub Actions runs the same command on pushes to `main` and on pull requests.
 
-```bash
-bunx turbo run build       # build all packages (cached)
-bunx turbo run typecheck   # tsc --noEmit across the workspace
-bunx turbo run lint
-bunx turbo run format
-```
+## Limitations
 
-Run any task twice: the second run should report `FULL TURBO` (served from cache).
-
-## Adding UI components
-
-Run from the **repo root**. Files install into `packages/ui/src/components/`:
-
-```bash
-bunx shadcn@latest add <component> -c apps/web
-```
-
-Import them in the app:
-
-```tsx
-import { Button } from "@workspace/ui/components/button"
-```
-
-> **Base UI note:** components use the `render` prop instead of Radix's `asChild`,
-> e.g. `<Button render={<a href="/library" />}>Library</Button>`.
-
-## Environment variables
-
-None yet. A `.env.example` will be added in Phase 2 (database).
-
-## Roadmap
-
-- [x] **Phase 1:** Shared UI primitives & app shell
-- [ ] **Phase 2:** Database & vector layer (`packages/db`)
-- [ ] **Phase 3:** Ingestion & chapter summarization engine (`packages/ai`)
-- [ ] **Phase 4:** API routes & workbench UI (`apps/web`)
-- [ ] **Phase 5:** Turborepo CI/CD pipeline (GitHub Actions)
+- PDF only, and scanned pages are not read.
+- Chunks do not continue across pages.
+- Uploading a file twice creates two books.
+- No login or rate limiting, so do not deploy it publicly as is.
