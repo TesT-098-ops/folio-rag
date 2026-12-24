@@ -24,82 +24,73 @@ export function estimateTokens(text: string): number {
 }
 
 /**
- * Splits a parsed chapter into overlapping, paragraph-aware chunks while
- * preserving chapter metadata and estimated page numbers.
+ * Picks where to end a chunk that starts at `start`: after a sentence if
+ * possible, else at a line break, else at a space.
+ */
+function findBreak(text: string, start: number, maxChars: number): number {
+  const window = text.slice(start, start + maxChars + 1);
+  const min = Math.floor(maxChars / 2);
+
+  let sentenceEnd = -1;
+  for (const match of window.matchAll(/[.!?]["’”)]?\s/g)) {
+    const end = match.index + match[0].length;
+    if (end <= maxChars) sentenceEnd = end;
+  }
+  if (sentenceEnd >= min) return start + sentenceEnd;
+
+  const line = window.lastIndexOf("\n");
+  if (line >= min) return start + line;
+
+  const space = window.lastIndexOf(" ");
+  return start + (space > 0 ? space : maxChars);
+}
+
+/** Splits text into overlapping pieces that start and end between words. */
+function splitText(text: string, maxChars: number, overlapChars: number): string[] {
+  const pieces: string[] = [];
+  let start = 0;
+
+  while (text.length - start > maxChars) {
+    const end = findBreak(text, start, maxChars);
+    pieces.push(text.slice(start, end));
+
+    // Step back for overlap, then move forward to the next word boundary
+    const back = Math.max(start + 1, end - overlapChars);
+    const gap = text.slice(back - 1, end).search(/\s/);
+    start = gap === -1 ? end : back + gap;
+  }
+  pieces.push(text.slice(start));
+
+  return pieces.map((piece) => piece.trim()).filter(Boolean);
+}
+
+/**
+ * Splits a parsed chapter into overlapping chunks. Each page is split on its
+ * own, so a chunk's page number is exact.
  */
 export function chunkChapter(
   chapter: ParsedChapter,
   options: ChunkOptions = {}
 ): TextChunk[] {
   const maxChars = options.maxChars ?? 1800;
-  const overlapChars = Math.min(options.overlapChars ?? 240, Math.floor(maxChars / 2));
+  const overlapChars = Math.min(options.overlapChars ?? 240, Math.floor(maxChars / 4));
+  const pages = chapter.pages ?? [
+    { pageNumber: chapter.startPage, content: chapter.rawText },
+  ];
 
-  const paragraphs = chapter.rawText
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-
-  if (paragraphs.length === 0) {
-    return [];
-  }
-
-  const chunks: TextChunk[] = [];
-  let current = "";
-  let totalChars = 0;
-
-  const flush = (content: string) => {
-    const trimmed = content.trim();
-    if (!trimmed) return;
-
-    const startOffset = Math.min(totalChars, Math.max(0, chapter.rawText.length - 1));
-    const ratio =
-      chapter.rawText.length > 0 ? startOffset / chapter.rawText.length : 0;
-
-    let pageNumber: number | null = chapter.startPage;
-    if (chapter.startPage !== null && chapter.endPage !== null) {
-      pageNumber =
-        chapter.startPage +
-        Math.round(ratio * (chapter.endPage - chapter.startPage));
-    }
-
-    chunks.push({
+  return pages
+    .flatMap((page) =>
+      splitText(page.content, maxChars, overlapChars).map((content) => ({
+        pageNumber: page.pageNumber,
+        content,
+      }))
+    )
+    .map((piece, chunkIndex) => ({
       chapterNumber: chapter.chapterNumber,
       chapterTitle: chapter.title,
-      chunkIndex: chunks.length,
-      pageNumber,
-      content: trimmed,
-      tokenCount: estimateTokens(trimmed),
-    });
-  };
-
-  for (const para of paragraphs) {
-    if (para.length > maxChars) {
-      if (current) {
-        flush(current);
-        current = "";
-      }
-      for (let i = 0; i < para.length; i += maxChars - overlapChars) {
-        const slice = para.slice(i, i + maxChars);
-        flush(slice);
-        totalChars += slice.length;
-      }
-      continue;
-    }
-
-    const candidate = current ? `${current}\n\n${para}` : para;
-    if (candidate.length > maxChars && current) {
-      flush(current);
-      totalChars += current.length;
-      const tail = current.slice(-overlapChars).trim();
-      current = tail ? `${tail}\n\n${para}` : para;
-    } else {
-      current = candidate;
-    }
-  }
-
-  if (current) {
-    flush(current);
-  }
-
-  return chunks;
+      chunkIndex,
+      pageNumber: piece.pageNumber,
+      content: piece.content,
+      tokenCount: estimateTokens(piece.content),
+    }));
 }
